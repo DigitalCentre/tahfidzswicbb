@@ -1,6 +1,6 @@
 {
-  "name": "Digital Tahfidz Centre",
-  "short_name": "Digital Tahfidz Centre",
+  "name": "Tahfidz SW ICBB",
+  "short_name": "Tahfidz SW ICBB",
   "description": "Aplikasi Tahfidz Salafiyah Wustha - Islamic Centre Bin Baz Yogyakarta",
   "start_url": "./",
   "scope": "./",
@@ -11,16 +11,15 @@
   "icons": [
     {
       "src": "./icon-192.png",
-      "sizes": "768x768",
+      "sizes": "192x192",
       "type": "image/png",
-      "purpose": "any"
+      "purpose": "any maskable"
     },
     {
       "src": "./icon-512.png",
-      "sizes": "768x768",
+      "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any"
+      "purpose": "any maskable"
     }
-  ],
-  "id": "./"
+  ]
 }
