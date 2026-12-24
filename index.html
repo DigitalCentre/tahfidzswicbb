@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Tahfidz SW ICBB</title>
+  <title>Digital Tahfidz Centre</title>
 
 
   <!-- PWA & Mobile Meta -->
@@ -11,13 +11,18 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="Tahfidz SW ICBB">
+  <meta name="apple-mobile-web-app-title" content="Digital Tahfidz Centre">
 
 
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
   <link rel="apple-touch-icon" href="./icon-192.png">
 
+
+  <script>
+    let promptInstal = null;
+    window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); promptInstal = e; });
+  </script>
 
   <style>
     * {
@@ -72,6 +77,26 @@
       border: none;
       display: block;
     }
+
+    #install { position: fixed; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); z-index: 20;
+      display: flex; align-items: center; gap: 14px; width: 412px; max-width: calc(100% - 32px); padding: 14px 14px 14px 16px;
+      background: #fff; border: 1px solid #e3eaea; border-radius: 18px; box-shadow: 0 10px 30px rgba(15, 45, 46, 0.18); }
+    #install[hidden] { display: none; }
+    #install img { width: 46px; height: 46px; flex-shrink: 0; }
+    #install .teks { flex: 1; min-width: 0; }
+    #install b { display: block; font-size: 13.5px; color: #0f172a; }
+    #install span { display: block; font-size: 12px; line-height: 1.35; color: #64748b; }
+    #btn-install { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; border: 0; border-radius: 10px;
+      padding: 10px 12px; background: #0f6674; color: #fff; font: 700 12.5px system-ui, sans-serif; cursor: pointer; }
+    #btn-close { flex-shrink: 0; border: 0; background: none; color: #94a3b8; font-size: 22px; line-height: 1; cursor: pointer; }
+    @media (min-width: 421px) { #install b { white-space: nowrap; } }
+    @media (max-width: 420px) {
+      #install { gap: 8px; padding: 12px 10px; max-width: calc(100% - 20px); right: 10px; }
+      #install img { width: 36px; height: 36px; }
+      #install b { font-size: 12.5px; }
+      #install span { font-size: 11px; }
+      #btn-install { padding: 9px 9px; font-size: 11.5px; }
+    }
   </style>
 </head>
 <body>
@@ -90,6 +115,19 @@
   </iframe>
 
 
+  <div id="install" hidden>
+    <img src="./icon-192.png" alt="">
+    <div class="teks">
+      <b>Digital Tahfidz Centre</b>
+      <span id="install-text">Instal sebagai aplikasi layar penuh di perangkat Anda.</span>
+    </div>
+    <button type="button" id="btn-install">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"></path></svg>
+      Instal Aplikasi
+    </button>
+    <button type="button" id="btn-close" aria-label="Tutup">&times;</button>
+  </div>
+
   <script>
     const frame = document.getElementById('app-frame');
     const loader = document.getElementById('loader');
@@ -107,6 +145,34 @@
       loader.style.opacity = '0';
       setTimeout(() => { loader.style.display = 'none'; }, 300);
     });
+
+
+    // ===== Notifikasi instal aplikasi =====
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
+
+    const box = document.getElementById('install');
+    const teks = document.getElementById('install-text');
+    const terpasang = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+    const iOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+
+    // Selalu ditampilkan selama belum dibuka sebagai aplikasi
+    if (!terpasang) box.hidden = false;
+
+    document.getElementById('btn-install').addEventListener('click', async () => {
+      if (promptInstal) {
+        promptInstal.prompt();
+        const pilihan = await promptInstal.userChoice;
+        promptInstal = null;
+        if (pilihan.outcome === 'accepted') box.hidden = true;
+        return;
+      }
+      // Browser tidak menyediakan dialog otomatis: tampilkan cara manual
+      teks.textContent = iOS
+        ? 'Ketuk tombol Bagikan, lalu pilih "Tambahkan ke Layar Utama".'
+        : 'Buka menu browser (⋮), lalu pilih "Instal aplikasi" atau "Tambahkan ke layar utama". Jika sudah terpasang, buka dari ikon aplikasinya.';
+    });
+    document.getElementById('btn-close').addEventListener('click', () => { box.hidden = true; });
+    window.addEventListener('appinstalled', () => { box.hidden = true; });
   </script>
 </body>
 </html>
