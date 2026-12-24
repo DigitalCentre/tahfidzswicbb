@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Tahfidz SW ICBB</title>
+  <title>Digital Tahfidz Centre</title>
 
 
   <!-- PWA & Mobile Meta -->
@@ -11,7 +11,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="Tahfidz SW ICBB">
+  <meta name="apple-mobile-web-app-title" content="Digital Tahfidz Centre">
 
 
   <link rel="manifest" href="./manifest.json">
@@ -72,6 +72,25 @@
       border: none;
       display: block;
     }
+  
+    #install { position: fixed; z-index: 20; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+      left: 16px; max-width: 420px; margin-left: auto; display: flex; align-items: center; gap: 12px;
+      padding: 14px; background: #fff; border: 1px solid #d7e7e0; border-radius: 18px;
+      box-shadow: 0 10px 30px rgba(19, 74, 75, 0.22); color: #0f2d2e; }
+    #install[hidden] { display: none; }
+    #install img { width: 44px; height: 44px; flex-shrink: 0; }
+    #install div { flex: 1; min-width: 0; }
+    #install b { display: block; font-size: 13.5px; }
+    #install span { display: block; font-size: 12px; color: #5b7370; line-height: 1.4; }
+    #btn-install { border: 0; border-radius: 10px; background: #0f666d; color: #fff; font: 700 12.5px system-ui, sans-serif; padding: 10px 12px; cursor: pointer; white-space: nowrap; }
+    #btn-install[hidden] { display: none; }
+    @media (max-width: 480px) {
+      #install { flex-wrap: wrap; position: fixed; }
+      #install div { flex-basis: calc(100% - 100px); }
+      #install #btn-close { position: absolute; top: 6px; right: 10px; }
+      #btn-install { width: 100%; }
+    }
+    #btn-close { border: 0; background: none; color: #8aa09d; font-size: 22px; cursor: pointer; padding: 0 2px; }
   </style>
 </head>
 <body>
@@ -107,6 +126,53 @@
       loader.style.opacity = '0';
       setTimeout(() => { loader.style.display = 'none'; }, 300);
     });
+  </script>
+  <div id="install" hidden>
+    <img src="./icon-192.png" alt="">
+    <div>
+      <b>Digital Tahfidz Centre</b>
+      <span id="install-text">Instal sebagai aplikasi layar penuh di perangkat Anda.</span>
+    </div>
+    <button type="button" id="btn-install">&#8681; Instal Aplikasi</button>
+    <button type="button" id="btn-close" aria-label="Tutup">&times;</button>
+  </div>
+
+  <script>
+    (function () {
+      if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
+      const box = document.getElementById('install');
+      const btn = document.getElementById('btn-install');
+      const terpasang = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+      let ditutup = false;
+      try { ditutup = sessionStorage.getItem('tutup_instal') === '1'; } catch (e) {}
+      if (terpasang || ditutup) return;
+
+      let prompt = null;
+      window.addEventListener('beforeinstallprompt', e => {
+        e.preventDefault();
+        prompt = e;
+        box.hidden = false;
+      });
+      btn.addEventListener('click', async () => {
+        if (!prompt) return;
+        prompt.prompt();
+        await prompt.userChoice;
+        prompt = null;
+        box.hidden = true;
+      });
+      document.getElementById('btn-close').addEventListener('click', () => {
+        box.hidden = true;
+        try { sessionStorage.setItem('tutup_instal', '1'); } catch (e) {}
+      });
+      window.addEventListener('appinstalled', () => { box.hidden = true; });
+
+      // iPhone/iPad tidak punya tombol instal otomatis
+      if (/iphone|ipad|ipod/i.test(navigator.userAgent)) {
+        document.getElementById('install-text').textContent = 'Ketuk tombol Bagikan, lalu pilih "Tambahkan ke Layar Utama".';
+        btn.hidden = true;
+        box.hidden = false;
+      }
+    })();
   </script>
 </body>
 </html>
