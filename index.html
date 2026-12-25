@@ -57,12 +57,10 @@
 
 
     .spinner {
-      width: 36px;
-      height: 36px;
-      border: 3px solid rgba(255, 255, 255, 0.2);
-      border-top-color: #134a4b;
-      border-radius: 50%;
-      animation: spin 0.8s linear infinite;
+      width: 72px;
+      height: 72px;
+      color: #134a4b;
+      animation: spin 1.4s linear infinite;
     }
 
 
@@ -101,7 +99,7 @@
 </head>
 <body>
   <div id="loader">
-    <div class="spinner"></div>
+    <svg class="spinner" viewBox="47 43 200 200" fill="currentColor" aria-hidden="true"><rect x="190" y="76" width="41" height="41"/><rect x="217" y="134" width="17" height="17"/><rect x="211" y="171" width="20" height="20"/><rect x="176" y="201" width="23" height="23"/><circle cx="141" cy="220" r="13"/><circle cx="99" cy="199" r="14.5"/><rect x="61" y="142" width="33" height="33"/><circle cx="84" cy="111" r="17.5"/><circle cx="116" cy="79" r="19"/><circle cx="161" cy="73" r="20.5"/></svg>
     <span>Memuat aplikasi...</span>
   </div>
 
