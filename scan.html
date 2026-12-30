@@ -19,21 +19,56 @@ var ScanPresensi = (function () {
   var NAMA = ['Fahmi Mukhtar', 'Ust Abdurrahman', 'Ust Ibrahim', 'Fadhilah', 'Hammam', 'Alghani', 'Zahran', 'Muniful'];
   var BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
   var SUDUT = [[10, 10], [200, 10], [200, 287], [10, 287]], ARAH = [21, 10]; // mm, A4
-  var hasil = null, jendela = null;
+  var hasil = null, jendela = null, listenerTerpasang = false;
   var URL_SCAN = 'https://digitalcentre.github.io/tahfidzswicbb/scan.html';
+  var ALLOWED_ORIGINS = [
+    location.origin,
+    'https://digitalcentre.github.io'
+  ].filter(Boolean);
 
   function dua(n) { return (n < 10 ? '0' : '') + n; }
 
+  function escapeXml(str) {
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function beriPesan(msg) {
+    if (typeof toast === 'function') toast(msg);
+    else console.info('[ScanPresensi]', msg);
+  }
+
+  function tanggalHariIniIso() {
+    if (typeof getTodayIsoDate === 'function') return getTodayIsoDate();
+    var now = new Date();
+    return now.getFullYear() + '-' + dua(now.getMonth() + 1) + '-' + dua(now.getDate());
+  }
+
+  function originDiizinkan(origin) {
+    if (!origin) return false;
+    return ALLOWED_ORIGINS.some(function (o) { return o === origin; }) || /\.googleusercontent\.com$/i.test(origin);
+  }
+
   // Satu sumber tata letak: dipakai untuk mencetak DAN memindai
   function tataLetak(ym) {
-    var th = +ym.slice(0, 4), bl = +ym.slice(5) - 1;
+    var m = /^(\d{4})-(\d{2})$/.exec(ym || '');
+    var th = m ? +m[1] : 2027;
+    var bl = m ? Math.min(11, Math.max(0, +m[2] - 1)) : 0;
     var d = new Date(th, bl, 1, 12), pekan = [];
     d.setDate(d.getDate() - (d.getDay() + 6) % 7);
     for (; d <= new Date(th, bl + 1, 0, 12); d.setDate(d.getDate() + 7)) {
       var hari = [];
       for (var i = 0; i < 5; i++) {
         var t = new Date(d); t.setDate(t.getDate() + i);
-        hari.push({ iso: t.getFullYear() + '-' + dua(t.getMonth() + 1) + '-' + dua(t.getDate()), label: t.getDate() + ' ' + BULAN[t.getMonth()], aktif: t.getMonth() === bl });
+        hari.push({
+          iso: t.getFullYear() + '-' + dua(t.getMonth() + 1) + '-' + dua(t.getDate()),
+          label: t.getDate() + ' ' + BULAN[t.getMonth()],
+          aktif: t.getMonth() === bl
+        });
       }
       if (hari.some(function (h) { return h.aktif; })) pekan.push(hari);
     }
@@ -41,17 +76,25 @@ var ScanPresensi = (function () {
     pekan.forEach(function (hari, p) {
       NAMA.forEach(function (n, b) {
         hari.forEach(function (h, i) {
-          if (h.aktif) for (var s = 0; s < 3; s++) bulatan.push({ x: 58 + (i * 3 + s + 0.5) * 9.2, y: 32 + p * 50 + 9 + (b + 0.5) * 4.8, iso: h.iso, nama: n, sesi: s });
+          if (h.aktif) for (var s = 0; s < 3; s++) {
+            bulatan.push({
+              x: 58 + (i * 3 + s + 0.5) * 9.2,
+              y: 32 + p * 50 + 9 + (b + 0.5) * 4.8,
+              iso: h.iso,
+              nama: n,
+              sesi: s
+            });
+          }
         });
       });
     });
-    return { judul: BULAN[bl] + ' ' + th, pekan: pekan, bulatan: bulatan };
+    return { ym: th + '-' + dua(bl + 1), judul: BULAN[bl] + ' ' + th, pekan: pekan, bulatan: bulatan };
   }
 
   function svgLembar(ym) {
     var L = tataLetak(ym), o = ['<svg xmlns="http://www.w3.org/2000/svg" width="210mm" height="297mm" viewBox="0 0 210 297" font-family="Arial, sans-serif" fill="#000">', '<rect width="210" height="297" fill="#fff"/>'];
     function kotak(x, y, w, h, isi) { o.push('<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" fill="' + isi + '" stroke="#555" stroke-width=".2"/>'); }
-    function teks(x, y, t, u, rata, tebal) { o.push('<text x="' + x + '" y="' + y + '" font-size="' + u + '" text-anchor="' + (rata || 'middle') + '"' + (tebal ? ' font-weight="bold"' : '') + '>' + t + '</text>'); }
+    function teks(x, y, t, u, rata, tebal) { o.push('<text x="' + x + '" y="' + y + '" font-size="' + u + '" text-anchor="' + (rata || 'middle') + '"' + (tebal ? ' font-weight="bold"' : '') + '>' + escapeXml(t) + '</text>'); }
     SUDUT.forEach(function (c) { o.push('<rect x="' + (c[0] - 3.5) + '" y="' + (c[1] - 3.5) + '" width="7" height="7"/>'); });
     o.push('<rect x="' + (ARAH[0] - 2) + '" y="' + (ARAH[1] - 2) + '" width="4" height="4"/>');
     teks(105, 14, 'LEMBAR PRESENSI MUHAFIDZ', 5.5, 'middle', true);
@@ -89,20 +132,32 @@ var ScanPresensi = (function () {
     for (var c = 0; c < 8; c++) {
       var m = c;
       for (var r = c + 1; r < 8; r++) if (Math.abs(A[r][c]) > Math.abs(A[m][c])) m = r;
+      if (Math.abs(A[m][c]) < 1e-9) return function () { return [0, 0]; };
       var t = A[c]; A[c] = A[m]; A[m] = t;
-      for (r = 0; r < 8; r++) if (r !== c) { var f = A[r][c] / A[c][c]; for (var k = c; k < 9; k++) A[r][k] -= f * A[c][k]; }
+      for (r = 0; r < 8; r++) if (r !== c) {
+        var f = A[r][c] / A[c][c];
+        for (var k = c; k < 9; k++) A[r][k] -= f * A[c][k];
+      }
     }
     var h = A.map(function (r, i) { return r[8] / r[i]; });
-    return function (x, y) { var w = h[6] * x + h[7] * y + 1; return [(h[0] * x + h[1] * y + h[2]) / w, (h[3] * x + h[4] * y + h[5]) / w]; };
+    return function (x, y) {
+      var w = h[6] * x + h[7] * y + 1;
+      if (Math.abs(w) < 1e-9) return [0, 0];
+      return [(h[0] * x + h[1] * y + h[2]) / w, (h[3] * x + h[4] * y + h[5]) / w];
+    };
   }
 
   function cariPenanda(g, W, H) {
     var I = new Float64Array((W + 1) * (H + 1)), x, y;
-    for (y = 0; y < H; y++) for (var x2 = 0, jml = 0; x2 < W; x2++) { jml += g[y * W + x2]; I[(y + 1) * (W + 1) + x2 + 1] = I[y * (W + 1) + x2 + 1] + jml; }
-    var R = Math.round(W / 16), gelap = new Uint8Array(W * H);
+    for (y = 0; y < H; y++) for (var x2 = 0, jml = 0; x2 < W; x2++) {
+      jml += g[y * W + x2];
+      I[(y + 1) * (W + 1) + x2 + 1] = I[y * (W + 1) + x2 + 1] + jml;
+    }
+    var R = Math.max(4, Math.round(W / 16)), gelap = new Uint8Array(W * H);
     for (y = 0; y < H; y++) for (x = 0; x < W; x++) {
       var a = Math.max(0, x - R), b = Math.min(W, x + R), c = Math.max(0, y - R), d = Math.min(H, y + R);
-      var rata = (I[d * (W + 1) + b] - I[c * (W + 1) + b] - I[d * (W + 1) + a] + I[c * (W + 1) + a]) / ((b - a) * (d - c));
+      var luas = Math.max(1, (b - a) * (d - c));
+      var rata = (I[d * (W + 1) + b] - I[c * (W + 1) + b] - I[d * (W + 1) + a] + I[c * (W + 1) + a]) / luas;
       gelap[y * W + x] = g[y * W + x] < rata * 0.65 ? 1 : 0;
     }
     var calon = [];
@@ -114,17 +169,27 @@ var ScanPresensi = (function () {
         var p = tumpuk.pop(), px = p % W, py = (p - px) / W;
         n++; sx += px; sy += py;
         x0 = Math.min(x0, px); x1 = Math.max(x1, px); y0 = Math.min(y0, py); y1 = Math.max(y1, py);
-        [px > 0 ? p - 1 : -1, px < W - 1 ? p + 1 : -1, p - W, p + W].forEach(function (q) { if (q >= 0 && q < W * H && gelap[q]) { gelap[q] = 0; tumpuk.push(q); } });
+        if (px > 0 && gelap[p - 1]) { gelap[p - 1] = 0; tumpuk.push(p - 1); }
+        if (px < W - 1 && gelap[p + 1]) { gelap[p + 1] = 0; tumpuk.push(p + 1); }
+        if (py > 0 && gelap[p - W]) { gelap[p - W] = 0; tumpuk.push(p - W); }
+        if (py < H - 1 && gelap[p + W]) { gelap[p + W] = 0; tumpuk.push(p + W); }
       }
       var w = x1 - x0 + 1, h = y1 - y0 + 1;
-      if (w > W * 0.012 && w < W * 0.08 && w / h > 0.6 && w / h < 1.65 && n / (w * h) > 0.65) calon.push({ x: sx / n, y: sy / n, n: n });
+      if (w > W * 0.012 && w < W * 0.08 && w / h > 0.6 && w / h < 1.65 && n / (w * h) > 0.65) {
+        calon.push({ x: sx / n, y: sy / n, n: n });
+      }
     }
     calon.sort(function (a, b) { return b.n - a.n; });
     var besar = calon.slice(0, 12);
     if (besar.length >= 4) besar = besar.filter(function (c) { return c.n > besar[3].n * 0.55; });
     if (besar.length < 4) return null;
     function ujung(f) { var t = besar.reduce(function (a, b) { return f(b) < f(a) ? b : a; }); return [t.x, t.y]; }
-    return [ujung(function (c) { return c.x + c.y; }), ujung(function (c) { return c.y - c.x; }), ujung(function (c) { return -c.x - c.y; }), ujung(function (c) { return c.x - c.y; })];
+    return [
+      ujung(function (c) { return c.x + c.y; }),
+      ujung(function (c) { return c.y - c.x; }),
+      ujung(function (c) { return -c.x - c.y; }),
+      ujung(function (c) { return c.x - c.y; })
+    ];
   }
 
   // rgba = data piksel foto; hasil: nilai 1 = hitam, 0 = kosong, 2 = ragu
@@ -133,13 +198,22 @@ var ScanPresensi = (function () {
     for (var i = 0; i < W * H; i++) g[i] = (rgba[i * 4] * 3 + rgba[i * 4 + 1] * 6 + rgba[i * 4 + 2]) / 10;
     var c = cariPenanda(g, W, H);
     if (!c) return null;
-    function piksel(F, x, y) { var p = F(x, y), px = Math.round(p[0]), py = Math.round(p[1]); return px >= 0 && py >= 0 && px < W && py < H ? g[py * W + px] : 255; }
+    function piksel(F, x, y) {
+      var p = F(x, y), px = Math.round(p[0]), py = Math.round(p[1]);
+      return px >= 0 && py >= 0 && px < W && py < H ? g[py * W + px] : 255;
+    }
     function hitam(F, x, y, r) {
       var putih = [], n = 0, k = 0;
       for (var a = 0; a < 12; a++) putih.push(piksel(F, x + Math.cos(a * Math.PI / 6) * r * 1.7, y + Math.sin(a * Math.PI / 6) * r * 1.7));
       putih.sort(function (a, b) { return a - b; });
-      for (var dx = -r; dx <= r; dx += r / 4) for (var dy = -r; dy <= r; dy += r / 4) if (dx * dx + dy * dy <= r * r) { n++; if (piksel(F, x + dx, y + dy) < putih[9] * 0.65) k++; }
-      return k / n;
+      var ambang = Math.max(40, putih[9] * 0.65);
+      for (var dx = -r; dx <= r; dx += r / 4) for (var dy = -r; dy <= r; dy += r / 4) {
+        if (dx * dx + dy * dy <= r * r) {
+          n++;
+          if (piksel(F, x + dx, y + dy) < ambang) k++;
+        }
+      }
+      return n ? k / n : 0;
     }
     var F = null, terbaik = 0.6;
     for (var s = 0; s < 4; s++) { // foto boleh terputar
@@ -149,7 +223,10 @@ var ScanPresensi = (function () {
     if (!F) return null;
     var L = tataLetak(ym);
     L.sudut = SUDUT.map(function (p) { return F(p[0], p[1]); });
-    L.bulatan.forEach(function (b) { var v = hitam(F, b.x, b.y, 1.25); b.nilai = v > 0.5 ? 1 : v > 0.25 ? 2 : 0; });
+    L.bulatan.forEach(function (b) {
+      var v = hitam(F, b.x, b.y, 1.25);
+      b.nilai = v > 0.5 ? 1 : v > 0.25 ? 2 : 0;
+    });
     return L;
   }
 
@@ -170,26 +247,39 @@ var ScanPresensi = (function () {
       document.body.appendChild(m);
       el('scTutup').onclick = function () { m.classList.add('hidden'); };
       el('scCetak').onclick = function () {
-        var w = window.open('', '_blank');
-        if (!w) return toast('Izinkan pop-up untuk mencetak');
-        w.document.write('<style>@page{size:A4;margin:0}body{margin:0}</style>' + svgLembar(el('scBulan').value));
-        w.document.close(); w.focus(); w.print();
+        var w = window.open('', '_blank', 'noopener');
+        if (!w) return beriPesan('Izinkan pop-up untuk mencetak');
+        var svg = svgLembar(el('scBulan').value);
+        w.document.open();
+        w.document.write('<!doctype html><title>Lembar Presensi</title><style>@page{size:A4;margin:0}body{margin:0}</style>' + svg);
+        w.document.close();
+        w.focus();
+        setTimeout(function () { w.print(); }, 150);
       };
       el('scKamera').onclick = function () {
-        jendela = window.open(URL_SCAN + '?bulan=' + el('scBulan').value, '_blank');
-        if (!jendela) toast('Izinkan pop-up untuk membuka kamera');
+        var ym = el('scBulan').value || '2027-01';
+        jendela = window.open(URL_SCAN + '?bulan=' + encodeURIComponent(ym), '_blank');
+        if (!jendela) beriPesan('Izinkan pop-up untuk membuka kamera');
       };
-      window.addEventListener('message', function (e) {
-        var d = e.data;
-        if (e.source !== jendela || !d || d.jenis !== 'hasil-scan') return;
-        var L = tataLetak(d.bulan);
-        if (!d.nilai || d.nilai.length !== L.bulatan.length) return;
-        el('scBulan').value = d.bulan;
-        L.bulatan.forEach(function (b, i) { b.nilai = d.nilai[i]; });
-        hasil = L;
-        m.classList.remove('hidden');
-        tampil();
-      });
+      if (!listenerTerpasang) {
+        listenerTerpasang = true;
+        window.addEventListener('message', function (e) {
+          var d = e.data;
+          if (!originDiizinkan(e.origin)) return;
+          if (jendela && e.source && e.source !== jendela) return;
+          if (!d || d.jenis !== 'hasil-scan' || !/^\d{4}-\d{2}$/.test(d.bulan || '')) return;
+          var L = tataLetak(d.bulan);
+          if (!Array.isArray(d.nilai) || d.nilai.length !== L.bulatan.length) return;
+          el('scBulan').value = d.bulan;
+          L.bulatan.forEach(function (b, i) {
+            var v = d.nilai[i];
+            b.nilai = (v === 1 || v === 2) ? v : 0;
+          });
+          hasil = L;
+          m.classList.remove('hidden');
+          tampil();
+        });
+      }
       el('scGaleri').onclick = function () { el('scFoto').click(); };
       el('scFoto').onchange = function () { bacaFoto(this.files[0]); this.value = ''; };
       el('scBulan').onchange = function () { el('scHasil').innerHTML = ''; hasil = null; };
@@ -200,46 +290,55 @@ var ScanPresensi = (function () {
   function bacaFoto(file) {
     if (!file) return;
     el('scHasil').textContent = 'Memindai...';
+    var url = URL.createObjectURL(file);
     var img = new Image();
-    img.onerror = function () { el('scHasil').textContent = 'File foto tidak bisa dibaca. Gunakan JPG atau PNG.'; };
+    img.onerror = function () {
+      URL.revokeObjectURL(url);
+      el('scHasil').textContent = 'File foto tidak bisa dibaca. Gunakan JPG atau PNG.';
+    };
     img.onload = function () {
       var k = Math.min(1, 1800 / Math.max(img.width, img.height)), cv = document.createElement('canvas');
-      cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k);
-      var ctx = cv.getContext('2d');
+      cv.width = Math.max(1, Math.round(img.width * k));
+      cv.height = Math.max(1, Math.round(img.height * k));
+      var ctx = cv.getContext('2d', { willReadFrequently: true });
       ctx.drawImage(img, 0, 0, cv.width, cv.height);
-      URL.revokeObjectURL(img.src);
+      URL.revokeObjectURL(url);
       hasil = pindai(ctx.getImageData(0, 0, cv.width, cv.height).data, cv.width, cv.height, el('scBulan').value);
       if (!hasil) el('scHasil').textContent = 'Kotak sudut tidak terbaca. Foto ulang: tegak lurus, terang, seluruh kertas terlihat.';
       else tampil();
     };
-    img.src = URL.createObjectURL(file);
+    img.src = url;
   }
 
   function tampil() {
-    var ym = el('scBulan').value, kini = getTodayIsoDate();
+    var ym = el('scBulan').value, kini = tanggalHariIniIso();
     var akhir = hasil.bulatan[hasil.bulatan.length - 1].iso;
     var ragu = hasil.bulatan.filter(function (b) { return b.nilai === 2; }).length;
     var html = '<p style="font-size:12px">Periksa hasil sebelum disimpan. Kotak bertanda kuning = arsiran ragu (' + ragu + ').</p>';
     hasil.pekan.forEach(function (hari) {
       var aktif = hari.filter(function (h) { return h.aktif; });
       html += '<div style="overflow-x:auto;margin-bottom:10px"><table style="border-collapse:collapse;font-size:11px;text-align:center"><tr><th>Nama</th>' +
-        aktif.map(function (h) { return '<th colspan="3" style="border-left:1px solid var(--border)">' + h.label + '</th>'; }).join('') + '</tr><tr><th></th>' +
+        aktif.map(function (h) { return '<th colspan="3" style="border-left:1px solid var(--border)">' + escapeXml(h.label) + '</th>'; }).join('') + '</tr><tr><th></th>' +
         aktif.map(function () { return '<th>S</th><th>A</th><th>M</th>'; }).join('') + '</tr>' +
         NAMA.map(function (n) {
-          return '<tr><td style="text-align:left;white-space:nowrap">' + n + '</td>' + hasil.bulatan.map(function (b, i) {
+          return '<tr><td style="text-align:left;white-space:nowrap">' + escapeXml(n) + '</td>' + hasil.bulatan.map(function (b, i) {
             if (b.nama !== n || !aktif.some(function (h) { return h.iso === b.iso; })) return '';
-            return '<td style="padding:1px' + (b.nilai === 2 ? ';background:#fde047' : '') + '"><input type="checkbox" data-i="' + i + '" aria-label="' + n + ' ' + b.iso + ' ' + 'SAM'[b.sesi] + '"' + (b.nilai === 1 ? ' checked' : '') + '></td>';
+            return '<td style="padding:1px' + (b.nilai === 2 ? ';background:#fde047' : '') + '"><input type="checkbox" data-i="' + i + '" aria-label="' + escapeXml(n + ' ' + b.iso + ' ' + 'SAM'[b.sesi]) + '"' + (b.nilai === 1 ? ' checked' : '') + '></td>';
           }).join('') + '</tr>';
         }).join('') + '</table></div>';
     });
-    html += '<div class="field"><label for="scSampai">Simpan sampai tanggal</label><input type="date" id="scSampai" min="' + ym + '-01" max="' + akhir + '" value="' + (kini >= ym + '-01' && kini < akhir ? kini : akhir) + '"></div>' +
+    var nilaiAwal = (kini >= ym + '-01' && kini <= akhir) ? kini : akhir;
+    html += '<div class="field"><label for="scSampai">Simpan sampai tanggal</label><input type="date" id="scSampai" min="' + ym + '-01" max="' + akhir + '" value="' + nilaiAwal + '"></div>' +
       '<button type="button" class="btn btn-primary" id="scSimpan">Simpan Presensi Muhafidz</button>';
     el('scHasil').innerHTML = html;
-    el('scHasil').querySelectorAll('input[data-i]').forEach(function (c) { c.onchange = function () { hasil.bulatan[c.dataset.i].nilai = c.checked ? 1 : 0; }; });
+    el('scHasil').querySelectorAll('input[data-i]').forEach(function (c) {
+      c.onchange = function () { hasil.bulatan[c.dataset.i].nilai = c.checked ? 1 : 0; };
+    });
     el('scSimpan').onclick = simpan;
   }
 
   function simpan() {
+    if (!hasil) return beriPesan('Belum ada hasil scan');
     var sampai = el('scSampai').value, peta = {}, btn = el('scSimpan');
     hasil.bulatan.forEach(function (b) {
       if (b.iso > sampai) return;
@@ -247,55 +346,117 @@ var ScanPresensi = (function () {
       r[2 + b.sesi] = b.nilai === 1;
     });
     var baris = Object.keys(peta).map(function (k) { return peta[k]; });
-    if (!baris.length) return toast('Tidak ada tanggal yang dipilih');
+    if (!baris.length) return beriPesan('Tidak ada tanggal yang dipilih');
+    if (!(window.google && google.script && google.script.run && typeof google.script.run.simpanPresensiMuhafidz === 'function')) {
+      return beriPesan('Penyimpanan Apps Script tidak tersedia di halaman ini.');
+    }
     btn.disabled = true;
     google.script.run
-      .withSuccessHandler(function () { toast('Presensi muhafidz tersimpan ✓'); el('modalScan').classList.add('hidden'); el('scHasil').innerHTML = ''; })
-      .withFailureHandler(function (err) { btn.disabled = false; toast('Gagal menyimpan: ' + (err.message || err)); })
-      .simpanPresensiMuhafidz({ oleh: userSession ? userSession.nama : '', baris: baris });
+      .withSuccessHandler(function () { beriPesan('Presensi muhafidz tersimpan ✓'); el('modalScan').classList.add('hidden'); el('scHasil').innerHTML = ''; })
+      .withFailureHandler(function (err) { btn.disabled = false; beriPesan('Gagal menyimpan: ' + (err && err.message ? err.message : err)); })
+      .simpanPresensiMuhafidz({ oleh: (typeof userSession !== 'undefined' && userSession) ? userSession.nama : '', baris: baris });
   }
 
   return { buka: buka, svgLembar: svgLembar, pindai: pindai, tataLetak: tataLetak };
 })();
-
 </script>
 <script>
 (function () {
   var v = document.getElementById('v'), info = document.getElementById('info'), bingkai = document.getElementById('bingkai');
   var q = new URLSearchParams(location.search).get('bulan'), bulan = /^\d{4}-\d{2}$/.test(q) ? q : '2027-01';
-  var cv = document.createElement('canvas'), ctx = cv.getContext('2d', { willReadFrequently: true }), lalu = null;
+  var cv = document.createElement('canvas'), ctx = cv.getContext('2d', { willReadFrequently: true });
+  var riwayat = [], sedangMemindai = false, selesaiSudah = false, timerId = null;
+
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    info.textContent = 'Browser tidak mendukung akses kamera.';
+    return;
+  }
+
   navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 2560 }, height: { ideal: 1440 } } })
     .then(function (s) { v.srcObject = s; return v.play(); })
-    .then(function () { info.textContent = 'Paskan 4 kotak hitam lembar ke 4 sudut bingkai'; cek(); })
+    .then(function () { info.textContent = 'Paskan 4 kotak hitam lembar ke 4 sudut bingkai'; jadwalkanCek(120); })
     .catch(function (e) { info.textContent = 'Kamera tidak bisa dibuka (' + e.name + '). Izinkan akses kamera lalu muat ulang.'; });
 
+  function jadwalkanCek(ms) {
+    if (selesaiSudah) return;
+    clearTimeout(timerId);
+    timerId = setTimeout(cek, ms);
+  }
+
+  function sama(a, b) {
+    if (!a || !b || a.length !== b.length) return false;
+    var beda = 0;
+    for (var i = 0; i < a.length; i++) if (a[i] !== b[i]) beda++;
+    return beda <= 2;
+  }
+
   function cek() {
-    var g = bingkai.getBoundingClientRect(), vw = v.videoWidth, vh = v.videoHeight;
-    var k = Math.max(v.clientWidth / vw, v.clientHeight / vh), ox = (vw * k - v.clientWidth) / 2, oy = (vh * k - v.clientHeight) / 2;
-    var m = g.width * 0.07, sx = (g.left - m + ox) / k, sy = (g.top - m + oy) / k, sw = (g.width + 2 * m) / k, sh = (g.height + 2 * m) / k;
-    var z = Math.min(1, 1600 / sh);
-    cv.width = Math.round(sw * z); cv.height = Math.round(sh * z);
-    ctx.drawImage(v, sx, sy, sw, sh, 0, 0, cv.width, cv.height);
-    var L = ScanPresensi.pindai(ctx.getImageData(0, 0, cv.width, cv.height).data, cv.width, cv.height, bulan);
-    var u = cv.width / (g.width + 2 * m);
-    var pas = L && [[10, 10], [200, 10], [200, 287], [10, 287]].every(function (p, i) {
-      return Math.hypot(L.sudut[i][0] - (m + p[0] / 210 * g.width) * u, L.sudut[i][1] - (m + p[1] / 297 * g.height) * u) < 0.07 * g.width * u;
-    });
-    bingkai.style.setProperty('--w', pas ? '#22c55e' : '#fff');
-    var nilai = pas ? L.bulatan.map(function (b) { return b.nilai; }) : null;
-    if (nilai && lalu && nilai.filter(function (x, i) { return x !== lalu[i]; }).length <= 2) return selesai(nilai);
-    lalu = nilai;
-    info.textContent = pas ? 'Tahan, jangan bergerak...' : 'Paskan 4 kotak hitam lembar ke 4 sudut bingkai';
-    setTimeout(cek, 250);
+    if (selesaiSudah || sedangMemindai) return;
+    var vw = v.videoWidth, vh = v.videoHeight;
+    if (!vw || !vh) return jadwalkanCek(200);
+
+    sedangMemindai = true;
+    try {
+      var g = bingkai.getBoundingClientRect();
+      var k = Math.max(v.clientWidth / vw, v.clientHeight / vh);
+      var ox = (vw * k - v.clientWidth) / 2, oy = (vh * k - v.clientHeight) / 2;
+      var m = g.width * 0.07;
+      var sx = (g.left - m + ox) / k, sy = (g.top - m + oy) / k;
+      var sw = (g.width + 2 * m) / k, sh = (g.height + 2 * m) / k;
+      var z = Math.min(1, 1600 / Math.max(1, sh));
+      cv.width = Math.max(1, Math.round(sw * z));
+      cv.height = Math.max(1, Math.round(sh * z));
+      ctx.drawImage(v, sx, sy, sw, sh, 0, 0, cv.width, cv.height);
+
+      var L = ScanPresensi.pindai(ctx.getImageData(0, 0, cv.width, cv.height).data, cv.width, cv.height, bulan);
+      var u = cv.width / Math.max(1, g.width + 2 * m);
+      var pas = !!(L && L.sudut && [[10, 10], [200, 10], [200, 287], [10, 287]].every(function (p, i) {
+        return Math.hypot(L.sudut[i][0] - (m + p[0] / 210 * g.width) * u, L.sudut[i][1] - (m + p[1] / 297 * g.height) * u) < 0.07 * g.width * u;
+      }));
+
+      bingkai.style.setProperty('--w', pas ? '#22c55e' : '#fff');
+      if (pas) {
+        var nilai = L.bulatan.map(function (b) { return b.nilai; });
+        riwayat.push(nilai);
+        if (riwayat.length > 3) riwayat.shift();
+        if (riwayat.length >= 2 && sama(riwayat[riwayat.length - 1], riwayat[riwayat.length - 2])) {
+          selesai(nilai);
+          return;
+        }
+        info.textContent = 'Tahan, jangan bergerak...';
+      } else {
+        riwayat = [];
+        info.textContent = 'Paskan 4 kotak hitam lembar ke 4 sudut bingkai';
+      }
+    } finally {
+      sedangMemindai = false;
+    }
+    jadwalkanCek(280);
   }
 
   function selesai(nilai) {
+    if (selesaiSudah) return;
+    selesaiSudah = true;
+    clearTimeout(timerId);
     if (navigator.vibrate) navigator.vibrate(120);
-    v.srcObject.getTracks().forEach(function (t) { t.stop(); });
-    if (!window.opener) { info.textContent = 'Terbaca, tetapi aplikasi asal tidak tersambung. Buka pemindai dari tombol Scan di aplikasi.'; return; }
-    window.opener.postMessage({ jenis: 'hasil-scan', bulan: bulan, nilai: nilai }, '*');
+    if (v.srcObject && v.srcObject.getTracks) v.srcObject.getTracks().forEach(function (t) { t.stop(); });
+
+    if (!window.opener) {
+      info.textContent = 'Terbaca, tetapi aplikasi asal tidak tersambung. Buka pemindai dari tombol Scan di aplikasi.';
+      return;
+    }
+    var targetOrigin = (document.referrer && /^https?:\/\//i.test(document.referrer))
+      ? new URL(document.referrer).origin
+      : 'https://digitalcentre.github.io';
+    window.opener.postMessage({ jenis: 'hasil-scan', bulan: bulan, nilai: nilai }, targetOrigin);
     info.textContent = 'Berhasil terbaca ✓ Kembali ke aplikasi untuk memeriksa dan menyimpan.';
     setTimeout(function () { window.close(); }, 900);
   }
+
+  window.addEventListener('pagehide', function () {
+    selesaiSudah = true;
+    clearTimeout(timerId);
+    if (v.srcObject && v.srcObject.getTracks) v.srcObject.getTracks().forEach(function (t) { t.stop(); });
+  });
 })();
 </script></body></html>
