@@ -32,6 +32,7 @@ h2{margin:12px 0 6px;font-size:20px}p{margin:0 0 16px;color:#555;font-size:13px;
 .tabel{overflow-x:auto;margin-bottom:14px}table{border-collapse:collapse;font-size:12px;margin:auto}
 th,td{padding:6px 5px;border-bottom:1px solid #eee;white-space:nowrap}
 td:first-child,th:first-child{position:sticky;left:0;background:#fff;text-align:left}
+select{font:inherit;padding:8px;border:1.5px solid #c5ded0;border-radius:10px}
 input[type=checkbox]{width:20px;height:20px;accent-color:#0f666c}td.ragu{background:#fde047}</style></head><body>
 <video id="v" playsinline muted></video>
 <div id="bingkai"><i></i><i></i><i></i><i></i></div>
@@ -45,69 +46,71 @@ input[type=checkbox]{width:20px;height:20px;accent-color:#0f666c}td.ragu{backgro
 <div id="lapis" hidden><div id="lembar"></div></div>
 <script>
 var ScanPresensi = (function () {
-  var NAMA = ['Fahmi Mukhtar', 'Ust Abdurrahman', 'Ust Ibrahim', 'Fadhilah', 'Hammam', 'Alghani', 'Zahran', 'Muniful'];
-  var BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
-  var SUDUT = [[10, 10], [200, 10], [200, 287], [10, 287]], ARAH = [21, 10]; // mm, A4
-  var hasil = null, jendela = null;
-  var URL_SCAN = 'https://digitalcentre.github.io/tahfidzswicbb/scan.html';
-
+  var ROSTER = {
+    VII: ['Fachri zayyan','Marcelleo','Dexvian','Nabil hafidz','Danish Akmal','Finza','Keinan','Thifal','Brema','Mahasin','Cahya Ghazi'],
+    VIII: ['Fauzan T','Abiyaqill','Fareez','Dandi','Fachri','Javier','Bintang','M Fauzan','Kenaz','A Azzam','Muniful','Zakky Syahbinar','Ammar'],
+    IX: ['Fahmi M','Ustadz Abdurrahman','Ustadz Ibrahim','Fadhilah','Hammam','Alghani','Zahran','Muniful','Nur Khafidz','Rizki Faqih']
+  };
+  var KELAS = ['VII','VIII','IX'], STATUS = 'HISTA', WARNA = ['#d9ead3','#fff2cc','#cfe2f3','#fce5cd','#f4cccc'];
+  var BULAN = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+  var SUDUT = [[10,10],[287,10],[287,200],[10,200]], ARAH = [21,10], KODE = [250,257,264,271,278]; // mm, A4 melintang
   function dua(n) { return (n < 10 ? '0' : '') + n; }
-
-  // Satu sumber tata letak: dipakai untuk mencetak DAN memindai
-  function tataLetak(ym) {
-    var th = +ym.slice(0, 4), bl = +ym.slice(5) - 1;
-    var d = new Date(th, bl, 1, 12), pekan = [];
-    d.setDate(d.getDate() - (d.getDay() + 6) % 7);
-    for (; d <= new Date(th, bl + 1, 0, 12); d.setDate(d.getDate() + 7)) {
-      var hari = [];
-      for (var i = 0; i < 5; i++) {
-        var t = new Date(d); t.setDate(t.getDate() + i);
-        hari.push({ iso: t.getFullYear() + '-' + dua(t.getMonth() + 1) + '-' + dua(t.getDate()), label: t.getDate() + ' ' + BULAN[t.getMonth()], aktif: t.getMonth() === bl });
-      }
-      if (hari.some(function (h) { return h.aktif; })) pekan.push(hari);
-    }
+  function iso(d) { return d.getFullYear() + '-' + dua(d.getMonth() + 1) + '-' + dua(d.getDate()); }
+  // Pekan milik bulan tempat hari Rabunya berada (sama dengan aplikasi)
+  function hariPekan(ym, p) {
+    var d = new Date(+ym.slice(0,4), ym.slice(5) - 1, 1, 12);
+    d.setDate(1 + (3 - d.getDay() + 7) % 7 + (p - 1) * 7 - 2);
+    var rabu = new Date(d); rabu.setDate(rabu.getDate() + 2);
+    if (iso(rabu).slice(0,7) !== ym) return null;
+    return [0,1,2,3,4].map(function (i) { var t = new Date(d); t.setDate(t.getDate() + i); return t; });
+  }
+  function pekanDari(tgl) {
+    var d = new Date(tgl + 'T12:00:00'); d.setDate(d.getDate() + 3 - d.getDay());
+    return { ym: iso(d).slice(0,7), p: Math.ceil(d.getDate() / 7) };
+  }
+  function tataLetak(kelas, ym, p) {
+    var hari = hariPekan(ym, p); if (!hari) return null;
     var bulatan = [];
-    pekan.forEach(function (hari, p) {
-      NAMA.forEach(function (n, b) {
-        hari.forEach(function (h, i) {
-          if (h.aktif) for (var s = 0; s < 3; s++) bulatan.push({ x: 58 + (i * 3 + s + 0.5) * 9.2, y: 32 + p * 50 + 9 + (b + 0.5) * 4.8, iso: h.iso, nama: n, sesi: s });
-        });
+    ROSTER[kelas].forEach(function (n, b) {
+      hari.forEach(function (h, i) {
+        for (var w = 0; w < 2; w++) for (var s = 0; s < 5; s++)
+          bulatan.push({ x: 53 + (i * 10 + w * 5 + s + 0.5) * 4.64, y: 46 + (b + 0.5) * 10.5, iso: iso(h), nama: n, waktu: w, st: s });
       });
     });
-    return { judul: BULAN[bl] + ' ' + th, pekan: pekan, bulatan: bulatan };
+    return { kelas: kelas, ym: ym, pekan: p, hari: hari, bulatan: bulatan };
   }
-
-  function svgLembar(ym) {
-    var L = tataLetak(ym), o = ['<svg xmlns="http://www.w3.org/2000/svg" width="210mm" height="297mm" viewBox="0 0 210 297" font-family="Arial, sans-serif" fill="#000">', '<rect width="210" height="297" fill="#fff"/>'];
-    function kotak(x, y, w, h, isi) { o.push('<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" fill="' + isi + '" stroke="#555" stroke-width=".2"/>'); }
-    function teks(x, y, t, u, rata, tebal) { o.push('<text x="' + x + '" y="' + y + '" font-size="' + u + '" text-anchor="' + (rata || 'middle') + '"' + (tebal ? ' font-weight="bold"' : '') + '>' + t + '</text>'); }
-    SUDUT.forEach(function (c) { o.push('<rect x="' + (c[0] - 3.5) + '" y="' + (c[1] - 3.5) + '" width="7" height="7"/>'); });
-    o.push('<rect x="' + (ARAH[0] - 2) + '" y="' + (ARAH[1] - 2) + '" width="4" height="4"/>');
-    teks(105, 14, 'LEMBAR PRESENSI MUHAFIDZ', 5.5, 'middle', true);
-    teks(105, 20, 'Bulan ' + L.judul, 4);
-    teks(105, 26.5, 'Hitamkan penuh bulatan jika HADIR (pulpen hitam / pensil 2B). S = Subuh, A = Ashar, M = Maghrib', 2.8);
-    L.pekan.forEach(function (hari, p) {
-      var y = 32 + p * 50;
-      kotak(12, y, 8, 9, '#fff'); kotak(20, y, 38, 9, '#fff');
-      teks(16, y + 5.7, 'No', 2.8, 'middle', true); teks(39, y + 5.7, 'Nama', 2.8, 'middle', true);
-      hari.forEach(function (h, i) {
-        var x = 58 + i * 27.6, warna = !h.aktif ? '#ccc' : i % 2 ? '#fff' : '#e2f8d5';
-        kotak(x, y, 27.6, 5, warna); teks(x + 13.8, y + 3.6, h.label, 2.8, 'middle', true);
-        for (var s = 0; s < 3; s++) {
-          kotak(x + s * 9.2, y + 5, 9.2, 4, warna); teks(x + s * 9.2 + 4.6, y + 8, 'SAM'[s], 2.6);
-          NAMA.forEach(function (n, b) { kotak(x + s * 9.2, y + 9 + b * 4.8, 9.2, 4.8, warna); });
+  function bit(kelas, p) { var k = KELAS.indexOf(kelas) + 1; return [k >> 1 & 1, k & 1, p >> 2 & 1, p >> 1 & 1, p & 1]; }
+  function svgLembar(kelas, ym, p) {
+    var L = tataLetak(kelas, ym, p), o = ['<svg xmlns="http://www.w3.org/2000/svg" width="297mm" height="210mm" viewBox="0 0 297 210" font-family="Arial, sans-serif" fill="#000"><rect width="297" height="210" fill="#fff"/>'];
+    function kotak(x, y, w, h, c) { o.push('<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" fill="' + c + '" stroke="#555" stroke-width=".2"/>'); }
+    function teks(x, y, t, u, rata) { o.push('<text x="' + x + '" y="' + y + '" font-size="' + u + '" text-anchor="' + (rata || 'middle') + '" font-weight="bold">' + t + '</text>'); }
+    function hitam(c, u) { o.push('<rect x="' + (c[0] - u / 2) + '" y="' + (c[1] - u / 2) + '" width="' + u + '" height="' + u + '"/>'); }
+    SUDUT.forEach(function (c) { hitam(c, 7); }); hitam(ARAH, 4);
+    bit(kelas, p).forEach(function (v, i) { if (v) hitam([KODE[i], 10], 4); });
+    teks(148.5, 13, 'LEMBAR PRESENSI MUHAFIDZ KELAS ' + kelas, 5.5);
+    teks(148.5, 20, BULAN[ym.slice(5) - 1] + ' ' + ym.slice(0,4) + ' • Pekan ' + p, 4);
+    teks(148.5, 26, 'Hitamkan SATU bulatan penuh per waktu:  H = Hadir, I = Izin, S = Sakit, T = Terlambat, A = Alfa', 3);
+    kotak(12, 30, 7, 16, '#fff'); kotak(19, 30, 34, 16, '#fff'); teks(15.5, 39, 'No', 3); teks(36, 39, 'Nama', 3);
+    L.hari.forEach(function (h, i) {
+      var x = 53 + i * 46.4;
+      kotak(x, 30, 46.4, 6, '#fff'); teks(x + 23.2, 34.3, h.getDate() + ' ' + BULAN[h.getMonth()], 3.2);
+      ['Subuh','Maghrib'].forEach(function (nm, w) {
+        kotak(x + w * 23.2, 36, 23.2, 5, '#fff'); teks(x + w * 23.2 + 11.6, 39.7, nm, 2.9);
+        for (var s = 0; s < 5; s++) {
+          var cx = x + (w * 5 + s) * 4.64;
+          kotak(cx, 41, 4.64, 5, WARNA[s]); teks(cx + 2.32, 44.6, STATUS[s], 2.8);
+          ROSTER[kelas].forEach(function (n, b) { kotak(cx, 46 + b * 10.5, 4.64, 10.5, WARNA[s]); });
         }
       });
-      NAMA.forEach(function (n, b) {
-        var by = y + 9 + b * 4.8;
-        kotak(12, by, 8, 4.8, '#fff'); kotak(20, by, 38, 4.8, '#fff');
-        teks(16, by + 3.4, b + 1, 2.8); teks(21.5, by + 3.4, n, 2.8, 'start');
-      });
     });
-    L.bulatan.forEach(function (c) { o.push('<circle cx="' + c.x + '" cy="' + c.y + '" r="1.7" fill="none" stroke="#777" stroke-width=".25"/>'); });
+    ROSTER[kelas].forEach(function (n, b) {
+      var y = 46 + b * 10.5; kotak(12, y, 7, 10.5, '#fff'); kotak(19, y, 34, 10.5, '#fff');
+      teks(15.5, y + 6.3, b + 1, 3); teks(20.5, y + 6.3, n, 3, 'start');
+    });
+    for (var i = 1; i < 10; i++) o.push('<path d="M' + (53 + i * 23.2) + ' 36V' + (46 + ROSTER[kelas].length * 10.5) + '" stroke="#000" stroke-width=".5"/>');
+    L.bulatan.forEach(function (c) { o.push('<circle cx="' + c.x + '" cy="' + c.y + '" r="1.8" fill="none" stroke="#777" stroke-width=".25"/>'); });
     return o.join('') + '</svg>';
   }
-
   // Pemetaan perspektif: mm lembar -> piksel foto
   function homografi(dari, ke) {
     var A = [];
@@ -156,33 +159,34 @@ var ScanPresensi = (function () {
     return [ujung(function (c) { return c.x + c.y; }), ujung(function (c) { return c.y - c.x; }), ujung(function (c) { return -c.x - c.y; }), ujung(function (c) { return c.x - c.y; })];
   }
 
-  // rgba = data piksel foto; hasil: nilai 1 = hitam, 0 = kosong, 2 = ragu
-  function pindai(rgba, W, H, ym) {
+  // Hasil: { sudut, galat } atau tata letak dengan nilai tiap bulatan (1 hitam, 2 ragu, 0 kosong)
+  function pindai(rgba, W, H, tahun) {
     var g = new Uint8Array(W * H);
-    for (var i = 0; i < W * H; i++) g[i] = (rgba[i * 4] * 3 + rgba[i * 4 + 1] * 6 + rgba[i * 4 + 2]) / 10;
-    var c = cariPenanda(g, W, H);
-    if (!c) return null;
+    for (var i = 0; i < W * H; i++) g[i] = (rgba[i*4] * 3 + rgba[i*4+1] * 6 + rgba[i*4+2]) / 10;
+    var c = cariPenanda(g, W, H); if (!c) return null;
     function piksel(F, x, y) { var p = F(x, y), px = Math.round(p[0]), py = Math.round(p[1]); return px >= 0 && py >= 0 && px < W && py < H ? g[py * W + px] : 255; }
     function hitam(F, x, y, r) {
       var putih = [], n = 0, k = 0;
-      for (var a = 0; a < 12; a++) putih.push(piksel(F, x + Math.cos(a * Math.PI / 6) * r * 1.7, y + Math.sin(a * Math.PI / 6) * r * 1.7));
+      for (var a = 0; a < 12; a++) putih.push(piksel(F, x + Math.cos(a * Math.PI / 6) * r * 1.85, y + Math.sin(a * Math.PI / 6) * r * 1.85));
       putih.sort(function (a, b) { return a - b; });
       for (var dx = -r; dx <= r; dx += r / 4) for (var dy = -r; dy <= r; dy += r / 4) if (dx * dx + dy * dy <= r * r) { n++; if (piksel(F, x + dx, y + dy) < putih[9] * 0.75) k++; }
       return k / n;
     }
     var F = null, terbaik = 0.6;
-    for (var s = 0; s < 4; s++) { // foto boleh terputar
+    for (var s = 0; s < 4; s++) {
       var f = homografi(SUDUT, c.slice(s).concat(c.slice(0, s))), v = hitam(f, ARAH[0], ARAH[1], 1.4);
       if (v > terbaik) { terbaik = v; F = f; }
     }
     if (!F) return null;
-    var L = tataLetak(ym);
-    L.sudut = SUDUT.map(function (p) { return F(p[0], p[1]); });
-    L.bulatan.forEach(function (b) { var v = hitam(F, b.x, b.y, 1.25); b.nilai = v > 0.5 ? 1 : v > 0.25 ? 2 : 0; });
+    var b = KODE.map(function (x) { return hitam(F, x, 10, 1.3) > 0.5 ? 1 : 0; });
+    var kelas = KELAS[b[0] * 2 + b[1] - 1], p = b[2] * 4 + b[3] * 2 + b[4];
+    var L = kelas && p ? tataLetak(kelas, tahun, p) : null;
+    if (!L) return null;
+    L.sudut = SUDUT.map(function (q) { return F(q[0], q[1]); });
+    L.bulatan.forEach(function (o) { var v = hitam(F, o.x, o.y, 1.3); o.nilai = v > 0.5 ? 1 : v > 0.25 ? 2 : 0; });
     return L;
   }
-
-  return { pindai: pindai, tataLetak: tataLetak, NAMA: NAMA };
+  return { ROSTER: ROSTER, STATUS: STATUS, hariPekan: hariPekan, pekanDari: pekanDari, tataLetak: tataLetak, svgLembar: svgLembar, pindai: pindai };
 })();
 </script>
 <script>
@@ -190,6 +194,7 @@ var ScanPresensi = (function () {
   function $(id) { return document.getElementById(id); }
   var v = $('v'), bingkai = $('bingkai'), mulai = $('mulai'), sampai = $('sampai');
   var cv = document.createElement('canvas'), ctx = cv.getContext('2d', { willReadFrequently: true });
+  var KELAS_AKUN = new URLSearchParams(location.search).get('kelas') || '';
   var aliran = null, putaran = 0, lalu = null, sel = [], timer = null;
   var IKON = {
     kirim: '<svg class="pesawat" width="72" height="72" viewBox="0 0 24 24"><path fill="#1fa38f" d="M2 10 22 2l-6 18-5-6z"/><path fill="#0f666c" d="m11 14 11-12-13 10 1 7z"/></svg>',
@@ -204,7 +209,7 @@ var ScanPresensi = (function () {
     if (tengah) el.insertAdjacentHTML('afterbegin', '<svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0zM12 9v4M12 17h.01"/></svg>');
   }
   function rentangSah() {
-    return mulai.value && sampai.value && mulai.value <= sampai.value && mulai.value.slice(0, 7) === sampai.value.slice(0, 7);
+    return mulai.value && sampai.value && mulai.value <= sampai.value;
   }
   function stop() {
     putaran++;
@@ -213,7 +218,7 @@ var ScanPresensi = (function () {
   }
   function nyalakan() {
     stop(); lalu = null; $('lapis').hidden = true;
-    if (!rentangSah()) return info(mulai.value && sampai.value ? 'Rentang harus berurutan dan dalam satu bulan (satu lembar).' : 'Isi rentang tanggal dulu untuk mengaktifkan kamera.', true);
+    if (!rentangSah()) return info(mulai.value && sampai.value ? 'Tanggal akhir tidak boleh sebelum tanggal awal.' : 'Isi rentang tanggal dulu untuk mengaktifkan kamera.', true);
     var ini = putaran;
     info('Membuka kamera...');
     navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 2560 }, height: { ideal: 1440 } } })
@@ -225,9 +230,9 @@ var ScanPresensi = (function () {
       .catch(function (e) { info('Kamera tidak bisa dibuka (' + e.name + '). Izinkan akses kamera.', true); });
   }
 
-  // Hanya bulatan dalam rentang tanggal terpilih
+  // Kelas dan pekan dibaca dari kode di lembar; bulan dari rentang tanggal
   function baca(data, w, h) {
-    var L = ScanPresensi.pindai(data, w, h, mulai.value.slice(0, 7));
+    var L = ScanPresensi.pindai(data, w, h, ScanPresensi.pekanDari(mulai.value).ym);
     if (L) L.pilih = L.bulatan.filter(function (b) { return b.iso >= mulai.value && b.iso <= sampai.value; });
     return L;
   }
@@ -243,13 +248,13 @@ var ScanPresensi = (function () {
     var L = baca(ctx.getImageData(0, 0, cv.width, cv.height).data, cv.width, cv.height);
     var u = cv.width / (g.width + 2 * m);
     var pas = L && [[10, 10], [200, 10], [200, 287], [10, 287]].every(function (p, i) {
-      return Math.hypot(L.sudut[i][0] - (m + p[0] / 210 * g.width) * u, L.sudut[i][1] - (m + p[1] / 297 * g.height) * u) < 0.07 * g.width * u;
+      return L.sudut.some(function (q) { return Math.hypot(q[0] - (m + p[0] / 210 * g.width) * u, q[1] - (m + p[1] / 297 * g.height) * u) < 0.07 * g.width * u; });
     });
     bingkai.style.setProperty('--w', pas ? '#22c55e' : '#fff');
     var nilai = pas ? L.pilih.map(function (b) { return b.nilai; }) : null;
     if (nilai && lalu && nilai.filter(function (x, i) { return x !== lalu[i]; }).length <= 2) return hasil(L);
     lalu = nilai;
-    info(pas ? 'Tahan, jangan bergerak...' : 'Paskan 4 kotak hitam lembar ke 4 sudut bingkai');
+    info(pas ? 'Tahan, jangan bergerak...' : 'Lembar diposisikan melintang, paskan 4 kotak hitam ke 4 sudut');
     setTimeout(function () { cek(ini); }, 250);
   }
 
@@ -264,43 +269,38 @@ var ScanPresensi = (function () {
     });
   }
 
+  var kelas = '';
   function hasil(L) {
     if (navigator.vibrate) navigator.vibrate(120);
-    stop();
-    sel = L.pilih;
-    if (!sel.length) return lembar('awas', 'Tidak ada hari kerja', 'Rentang ini tidak berisi hari Senin sampai Jumat.', [['Tutup', tutupLembar]]);
-    var ragu = sel.filter(function (b) { return b.nilai === 2; }).length;
-    var isi = sel.filter(function (b) { return b.nilai === 1; }).length;
-    if (!isi || ragu > sel.length * 0.15) return lembar('awas', 'Gambar kurang jelas',
-      (isi ? 'Terlalu banyak arsiran yang tidak terbaca pasti.' : 'Tidak ada arsiran yang terbaca.') + ' Hitamkan bulatan sampai penuh, cari cahaya terang, lalu scan ulang.',
-      [['Tutup', tutupLembar], ['Scan ulang', nyalakan]]);
-    if (!ragu) return kirim();
-    lembar('awas', 'Ada arsiran ragu', ragu + ' kotak kuning perlu diperiksa sebelum disimpan.', [['Scan ulang', nyalakan], ['Simpan', kirim]], tabel());
-    $('lembar').querySelectorAll('input').forEach(function (c) { c.onchange = function () { sel[c.dataset.i].nilai = c.checked ? 1 : 0; }; });
-  }
-
-  function tabel() {
-    var tgl = sel.map(function (b) { return b.iso; }).filter(function (x, i, a) { return a.indexOf(x) === i; });
-    return '<div class="tabel"><table><tr><th>Nama</th>' + tgl.map(function (t) { return '<th colspan="3">' + t.slice(8) + '/' + t.slice(5, 7) + '</th>'; }).join('') +
-      '</tr><tr><th></th>' + tgl.map(function () { return '<th>S</th><th>A</th><th>M</th>'; }).join('') + '</tr>' +
-      ScanPresensi.NAMA.map(function (n) {
-        return '<tr><td>' + n + '</td>' + sel.map(function (b, i) {
-          return b.nama !== n ? '' : '<td' + (b.nilai === 2 ? ' class="ragu"' : '') + '><input type="checkbox" data-i="' + i + '" aria-label="' + n + ' ' + b.iso + ' ' + 'SAM'[b.sesi] + '"' + (b.nilai === 1 ? ' checked' : '') + '></td>';
-        }).join('') + '</tr>';
-      }).join('') + '</table></div>';
+    stop(); kelas = L.kelas;
+    var ulang = [['Tutup', tutupLembar], ['Scan ulang', nyalakan]];
+    if (KELAS_AKUN && L.kelas !== KELAS_AKUN) return lembar('awas', 'Kelas tidak cocok', 'Ini lembar kelas ' + L.kelas + ', sedangkan akun ini koor kelas ' + KELAS_AKUN + '.', ulang);
+    if (!L.pilih.length) return lembar('awas', 'Tanggal tidak cocok', 'Lembar ini Pekan ' + L.pekan + ' dan di luar rentang tanggal yang dipilih.', ulang);
+    var slot = {};
+    L.pilih.forEach(function (b) {
+      var k = b.iso + '|' + b.nama + '|' + b.waktu, x = slot[k] = slot[k] || { iso: b.iso, nama: b.nama, waktu: b.waktu, isi: [], kabur: false };
+      if (b.nilai === 1) x.isi.push(b.st);
+      if (b.nilai === 2) x.kabur = true;
+    });
+    sel = Object.keys(slot).map(function (k) { var x = slot[k]; x.ragu = x.kabur || x.isi.length > 1; x.kode = x.isi.length ? ScanPresensi.STATUS[x.isi[0]] : ''; return x; });
+    var ragu = sel.filter(function (x) { return x.ragu; }), terisi = sel.filter(function (x) { return x.kode; }).length;
+    if (!terisi || ragu.length > sel.length * 0.15) return lembar('awas', 'Gambar kurang jelas', 'Arsiran tidak terbaca dengan pasti. Hitamkan bulatan sampai penuh, cari cahaya terang, lalu scan ulang.', ulang);
+    if (!ragu.length) return kirim();
+    lembar('awas', 'Ada arsiran ragu', ragu.length + ' isian perlu dipilih sebelum disimpan.', [['Scan ulang', nyalakan], ['Simpan', kirim]],
+      '<div class="tabel"><table>' + ragu.map(function (x, i) {
+        return '<tr><td>' + x.nama + '<br><small>' + x.iso.split('-').reverse().join('/') + ' • ' + (x.waktu ? 'Maghrib' : 'Subuh') + '</small></td><td><select data-i="' + i + '"><option value="">Kosong</option>' +
+          ['Hadir','Izin','Sakit','Terlambat','Alfa'].map(function (n, j) { return '<option value="' + 'HISTA'[j] + '"' + (x.kode === 'HISTA'[j] ? ' selected' : '') + '>' + n + '</option>'; }).join('') + '</select></td></tr>';
+      }).join('') + '</table></div>');
+    $('lembar').querySelectorAll('select').forEach(function (c) { c.onchange = function () { ragu[c.dataset.i].kode = c.value; }; });
   }
 
   function kirim() {
-    var peta = {};
-    sel.forEach(function (b) {
-      var r = peta[b.iso + b.nama] = peta[b.iso + b.nama] || [b.iso, b.nama, false, false, false];
-      r[2 + b.sesi] = b.nilai === 1;
-    });
+    var baris = sel.filter(function (x) { return x.kode; }).map(function (x) { return [x.iso, x.nama, x.waktu, x.kode]; });
     if (!window.opener) return gagal('Aplikasi asal tidak tersambung. Buka kamera dari tombol Scan di aplikasi.');
     lembar('kirim', 'Mengirim presensi', 'Tunggu sebentar...', [['Menyimpan...<span class="putar"></span>', null]]);
-    window.opener.postMessage({ jenis: 'simpan-muhafidz', baris: Object.keys(peta).map(function (k) { return peta[k]; }) }, '*');
+    window.opener.postMessage({ jenis: 'simpan-muhafidz', kelas: kelas, baris: baris }, '*');
     clearTimeout(timer);
-    timer = setTimeout(function () { gagal('Belum ada jawaban. Pastikan internet aktif dan aplikasi masih terbuka.'); }, 30000);
+    timer = setTimeout(function () { gagal('Belum ada jawaban. Pastikan internet aktif dan aplikasi masih terbuka.'); }, 60000);
   }
   function gagal(pesan) {
     lembar('awas', 'Ada masalah', '', [['Tutup', tutupLembar], ['Coba lagi', kirim]]);
@@ -318,7 +318,7 @@ var ScanPresensi = (function () {
   });
 
   $('galeri').onclick = function () {
-    if (!rentangSah()) return info('Isi rentang tanggal dulu (dalam satu bulan).', true);
+    if (!rentangSah()) return info('Isi rentang tanggal dulu.', true);
     $('foto').click();
   };
   $('foto').onchange = function () {
