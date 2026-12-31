@@ -14,7 +14,9 @@ video{position:fixed;inset:0;width:100%;height:100%;object-fit:cover}
 .bulat{width:48px;height:48px;border-radius:50%;border:1.5px solid rgba(255,255,255,.6);background:rgba(0,0,0,.5);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer}
 #rentang{align-self:center;display:flex;align-items:center;gap:6px;background:rgba(255,255,255,.2);border-radius:14px;padding:8px 10px;font-size:12px;font-weight:700;color:#fff}
 #rentang input{background:transparent;color:#fff;color-scheme:dark;border:1px solid rgba(255,255,255,.5);border-radius:8px;padding:6px 4px;font:inherit;width:122px}
-#info{position:fixed;left:24px;right:24px;bottom:calc(env(safe-area-inset-bottom) + 86px);text-align:center;color:#fff;font-size:13px;text-shadow:0 1px 3px #000}
+#info{position:fixed;left:24px;right:24px;bottom:calc(env(safe-area-inset-bottom) + 86px);text-align:center;color:#fff;font-size:15px;text-shadow:0 1px 3px #000}
+#info.tengah{top:52%;bottom:auto;left:15%;right:15%;transform:translateY(-50%);font-size:19px;font-weight:700;line-height:1.45}
+#info.tengah svg{display:block;margin:0 auto 14px}
 #batal{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 18px);transform:translateX(-50%);width:56px;height:56px;font-size:24px;background:#fff;color:#0f666c;border:2px solid #0f666c}
 #lapis{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:flex-end}
 #lapis[hidden]{display:none}
@@ -22,15 +24,15 @@ video{position:fixed;inset:0;width:100%;height:100%;object-fit:cover}
 #lembar:before{content:"";display:block;width:36px;height:4px;border-radius:9px;background:#ddd;margin:0 auto 18px}
 h2{margin:12px 0 6px;font-size:20px}p{margin:0 0 16px;color:#555;font-size:13px;line-height:1.5}
 .tombol{display:flex;gap:12px;justify-content:center}
-.tombol button{flex:1;max-width:170px;padding:14px;border:0;border-radius:99px;font:700 14px Segoe UI,Arial;background:#eee;color:#111}
-.tombol button.utama{background:#1f1f1f;color:#fff}
+.tombol button{flex:1;max-width:170px;padding:13px;border:1.5px solid #c5ded0;border-radius:12px;font:700 14px Segoe UI,Arial;background:#e5f3e7;color:#134a4b}
+.tombol button.utama{background:#0f666c;border-color:#0f666c;color:#fff}
 .putar{display:inline-block;width:14px;height:14px;border:2px solid #fff;border-top-color:transparent;border-radius:50%;animation:p .7s linear infinite;vertical-align:-2px;margin-left:8px}
 @keyframes p{to{transform:rotate(360deg)}}
 .pesawat{animation:t 1.2s ease-in-out infinite alternate}@keyframes t{to{transform:translate(8px,-8px)}}
 .tabel{overflow-x:auto;margin-bottom:14px}table{border-collapse:collapse;font-size:12px;margin:auto}
 th,td{padding:6px 5px;border-bottom:1px solid #eee;white-space:nowrap}
 td:first-child,th:first-child{position:sticky;left:0;background:#fff;text-align:left}
-input[type=checkbox]{width:20px;height:20px}td.ragu{background:#fde047}</style></head><body>
+input[type=checkbox]{width:20px;height:20px;accent-color:#0f666c}td.ragu{background:#fde047}</style></head><body>
 <video id="v" playsinline muted></video>
 <div id="bingkai"><i></i><i></i><i></i><i></i></div>
 <div id="atas">
@@ -165,7 +167,7 @@ var ScanPresensi = (function () {
       var putih = [], n = 0, k = 0;
       for (var a = 0; a < 12; a++) putih.push(piksel(F, x + Math.cos(a * Math.PI / 6) * r * 1.7, y + Math.sin(a * Math.PI / 6) * r * 1.7));
       putih.sort(function (a, b) { return a - b; });
-      for (var dx = -r; dx <= r; dx += r / 4) for (var dy = -r; dy <= r; dy += r / 4) if (dx * dx + dy * dy <= r * r) { n++; if (piksel(F, x + dx, y + dy) < putih[9] * 0.65) k++; }
+      for (var dx = -r; dx <= r; dx += r / 4) for (var dy = -r; dy <= r; dy += r / 4) if (dx * dx + dy * dy <= r * r) { n++; if (piksel(F, x + dx, y + dy) < putih[9] * 0.75) k++; }
       return k / n;
     }
     var F = null, terbaik = 0.6;
@@ -190,12 +192,17 @@ var ScanPresensi = (function () {
   var cv = document.createElement('canvas'), ctx = cv.getContext('2d', { willReadFrequently: true });
   var aliran = null, putaran = 0, lalu = null, sel = [], timer = null;
   var IKON = {
-    kirim: '<svg class="pesawat" width="72" height="72" viewBox="0 0 24 24"><path fill="#4cb8ff" d="M2 10 22 2l-6 18-5-6z"/><path fill="#1680d8" d="m11 14 11-12-13 10 1 7z"/></svg>',
-    sukses: '<svg width="72" height="72" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#2fae4f"/><path d="m7 12 3.5 3.5L17 9" fill="none" stroke="#fff" stroke-width="2.6"/></svg>',
-    awas: '<svg width="72" height="72" viewBox="0 0 24 24"><path fill="#ffc928" d="M12 2 23 21H1z"/><path stroke="#7a3b00" stroke-width="2.4" d="M12 9v6M12 17v2"/></svg>'
+    kirim: '<svg class="pesawat" width="72" height="72" viewBox="0 0 24 24"><path fill="#1fa38f" d="M2 10 22 2l-6 18-5-6z"/><path fill="#0f666c" d="m11 14 11-12-13 10 1 7z"/></svg>',
+    sukses: '<svg width="72" height="72" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#0f666c"/><path d="m7 12 3.5 3.5L17 9" fill="none" stroke="#fff" stroke-width="2.6"/></svg>',
+    awas: '<svg width="72" height="72" viewBox="0 0 24 24"><path fill="#c9932f" d="M12 2 23 21H1z"/><path stroke="#fff" stroke-width="2.4" d="M12 9v6M12 17v2"/></svg>'
   };
 
-  function info(t) { $('info').textContent = t; }
+  function info(t, tengah) {
+    var el = $('info');
+    el.textContent = t;
+    el.className = tengah ? 'tengah' : '';
+    if (tengah) el.insertAdjacentHTML('afterbegin', '<svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0zM12 9v4M12 17h.01"/></svg>');
+  }
   function rentangSah() {
     return mulai.value && sampai.value && mulai.value <= sampai.value && mulai.value.slice(0, 7) === sampai.value.slice(0, 7);
   }
@@ -206,7 +213,7 @@ var ScanPresensi = (function () {
   }
   function nyalakan() {
     stop(); lalu = null; $('lapis').hidden = true;
-    if (!rentangSah()) return info(mulai.value && sampai.value ? 'Rentang harus berurutan dan dalam satu bulan (satu lembar).' : 'Isi rentang tanggal dulu untuk mengaktifkan kamera.');
+    if (!rentangSah()) return info(mulai.value && sampai.value ? 'Rentang harus berurutan dan dalam satu bulan (satu lembar).' : 'Isi rentang tanggal dulu untuk mengaktifkan kamera.', true);
     var ini = putaran;
     info('Membuka kamera...');
     navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 2560 }, height: { ideal: 1440 } } })
@@ -215,7 +222,7 @@ var ScanPresensi = (function () {
         aliran = s; v.srcObject = s;
         return v.play().then(function () { cek(ini); });
       })
-      .catch(function (e) { info('Kamera tidak bisa dibuka (' + e.name + '). Izinkan akses kamera.'); });
+      .catch(function (e) { info('Kamera tidak bisa dibuka (' + e.name + '). Izinkan akses kamera.', true); });
   }
 
   // Hanya bulatan dalam rentang tanggal terpilih
@@ -264,10 +271,11 @@ var ScanPresensi = (function () {
     if (!sel.length) return lembar('awas', 'Tidak ada hari kerja', 'Rentang ini tidak berisi hari Senin sampai Jumat.', [['Tutup', tutupLembar]]);
     var ragu = sel.filter(function (b) { return b.nilai === 2; }).length;
     var isi = sel.filter(function (b) { return b.nilai === 1; }).length;
-    if (!ragu && isi) return kirim();
-    lembar('awas', ragu ? 'Ada arsiran ragu' : 'Semua bulatan kosong',
-      ragu ? ragu + ' kotak kuning perlu diperiksa sebelum disimpan.' : 'Periksa lembarnya sebelum menyimpan semua sebagai tidak hadir.',
-      [['Scan ulang', nyalakan], ['Simpan', kirim]], tabel());
+    if (!isi || ragu > sel.length * 0.15) return lembar('awas', 'Gambar kurang jelas',
+      (isi ? 'Terlalu banyak arsiran yang tidak terbaca pasti.' : 'Tidak ada arsiran yang terbaca.') + ' Hitamkan bulatan sampai penuh, cari cahaya terang, lalu scan ulang.',
+      [['Tutup', tutupLembar], ['Scan ulang', nyalakan]]);
+    if (!ragu) return kirim();
+    lembar('awas', 'Ada arsiran ragu', ragu + ' kotak kuning perlu diperiksa sebelum disimpan.', [['Scan ulang', nyalakan], ['Simpan', kirim]], tabel());
     $('lembar').querySelectorAll('input').forEach(function (c) { c.onchange = function () { sel[c.dataset.i].nilai = c.checked ? 1 : 0; }; });
   }
 
@@ -310,7 +318,7 @@ var ScanPresensi = (function () {
   });
 
   $('galeri').onclick = function () {
-    if (!rentangSah()) return info('Isi rentang tanggal dulu (dalam satu bulan).');
+    if (!rentangSah()) return info('Isi rentang tanggal dulu (dalam satu bulan).', true);
     $('foto').click();
   };
   $('foto').onchange = function () {
