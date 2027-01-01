@@ -89,7 +89,7 @@ var ScanPresensi = (function () {
     hitam(3 * U, 7, U, 4);
     bit(kelas, bulan, p).forEach(function (v, i) { if (v) hitam(KODE[i] * U, 7, U, 4); });
     teks(30 * U, 16, 'LEMBAR PRESENSI MUHAFIDZ KELAS ' + kelas, 5);
-    teks(30 * U, 22.5, L.namaBulan + ' ' + TAHUN + ' • Pekan ' + p + '  |  H = Hadir, I = Izin, S = Sakit, T = Terlambat, A = Alfa (hitamkan SATU kotak per waktu)', 3);
+    teks(30 * U, 22.5, L.namaBulan + ' ' + TAHUN + ' • Pekan ' + p + '  |  H = Hadir, I = Izin, S = Sakit, T = Terlambat, A = Alfa (hitamkan SATU bulatan per waktu)', 3);
     kotak(0, 24, 2 * U, 16, '#fff'); kotak(2 * U, 24, 8 * U, 16, '#fff'); teks(U, 33, 'No', 3); teks(6 * U, 33, 'Nama', 3);
     L.hari.forEach(function (h, i) {
       var x = (10 + i * 10) * U;
@@ -107,6 +107,7 @@ var ScanPresensi = (function () {
       var y = 40 + b * 9; kotak(0, y, 2 * U, 9, '#fff'); kotak(2 * U, y, 8 * U, 9, '#fff');
       teks(U, y + 5.5, b + 1, 3); teks(2.3 * U, y + 5.5, n, 2.8, 'start');
     });
+    L.bulatan.forEach(function (c) { o.push('<circle cx="' + c.x + '" cy="' + c.y + '" r="1.8" fill="none" stroke="#555" stroke-width=".25"/>'); });
     return o.join('') + '</svg>';
   }
   // Pemetaan perspektif: mm lembar -> piksel foto
@@ -168,7 +169,7 @@ var ScanPresensi = (function () {
       for (dx = -2; dx <= 2; dx += 0.5) for (dy = -1; dy <= 1; dy += 0.5) acuan.push(piksel(F, x + dx * U, y + dy * ry * 1.5));
       acuan.sort(function (a, b) { return a - b; });
       var batas = acuan[Math.floor(acuan.length * 0.85)] * 0.72;
-      for (dx = -rx; dx <= rx; dx += rx / 4) for (dy = -ry; dy <= ry; dy += ry / 5) { n++; if (piksel(F, x + dx, y + dy) < batas) k++; }
+      for (dx = -rx; dx <= rx; dx += rx / 4) for (dy = -ry; dy <= ry; dy += ry / 5) if (dx * dx / (rx * rx) + dy * dy / (ry * ry) <= 1.001) { n++; if (piksel(F, x + dx, y + dy) < batas) k++; }
       return k / n;
     }
     var F = null, terbaik = 0.6;
@@ -181,7 +182,7 @@ var ScanPresensi = (function () {
     var kelas = KELAS[(n >> 6) - 1], L = kelas ? tataLetak(kelas, n >> 3 & 7, n & 7) : null;
     if (!L) return null;
     L.sudut = SUDUT.map(function (q) { return F(q[0], q[1]); });
-    L.bulatan.forEach(function (o) { var v = hitam(F, o.x, o.y, 1.4, 2.8); o.nilai = v > 0.45 ? 1 : v > 0.18 ? 2 : 0; });
+    L.bulatan.forEach(function (o) { var v = hitam(F, o.x, o.y, 1.25, 1.25); o.nilai = v > 0.5 ? 1 : v > 0.25 ? 2 : 0; });
     return L;
   }
   return { ROSTER: ROSTER, STATUS: STATUS, BULAN: BULAN, TINGGI: TINGGI, KODE: KODE, bit: bit, hariPekan: hariPekan, tataLetak: tataLetak, svgLembar: svgLembar, pindai: pindai };
